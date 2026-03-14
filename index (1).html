@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ROUD - Comisaría PNP Yerbateros</title>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+  <style>
+    :root {
+      --pnp-verde: #006633;
+      --pnp-rojo: #C8102E;
+      --color-primary: #1a3c6e;
+      --color-success: #2e7d32;
+      --color-bg: #f5f5f5;
+      --color-white: #ffffff;
+      --color-border: #cccccc;
+      --color-text: #1f2121;
+      --color-hover: #e3f2fd;
+    }
+    [data-theme="dark"] {
+      --color-bg: #1e1e1e;
+      --color-white: #2d2d2d;
+      --color-text: #e0e0e0;
+      --color-border: #444;
+      --color-hover: #3a3a3a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: var(--color-bg); padding: 10px; color: var(--color-text); transition: background 0.3s, color 0.3s; }
+
+    /* ===== LOGIN ===== */
+    #loginOverlay {
+      position: fixed; z-index: 9999; top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: linear-gradient(135deg, #1a3c6e 0%, #006633 100%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .login-box {
+      background: white; padding: 40px; border-radius: 16px;
+      width: 360px; max-width: 95vw;
+      box-shadow: 0 12px 48px rgba(0,0,0,0.5); text-align: center;
+    }
+    .login-logo {
+      width: 90px; height: 90px; object-fit: contain;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.2));
+    }
+    .login-box h2 { color: #1a3c6e; font-size: 14px; text-transform: uppercase; margin-bottom: 2px; }
+    .login-box h3 { color: #006633; font-size: 12px; text-transform: uppercase; font-weight: normal; margin-bottom: 18px; }
+    .login-divider { border: none; border-top: 2px solid #006633; margin: 0 auto 18px; width: 60%; }
+    .login-field { position: relative; margin-bottom: 12px; text-align: left; }
+    .login-field label { font-size: 12px; color: #555; margin-bottom: 4px; display: block; font-weight: bold; }
+    .login-field select,
+    .login-field input[type="password"] {
+      width: 100%; padding: 10px 40px 10px 12px;
+      border: 2px solid #ddd; border-radius: 8px;
+      font-size: 14px; outline: none; transition: border 0.2s;
+    }
+    .login-field select:focus,
+    .login-field input[type="password"]:focus { border-color: #006633; }
+    .toggle-pw {
+      position: absolute; right: 12px; bottom: 10px;
+      cursor: pointer; font-size: 18px; user-select: none; color: #888;
+    }
+    .login-btn {
+      width: 100%; padding: 12px;
+      background: linear-gradient(135deg, #006633, #1a3c6e);
+      color: white; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: bold; cursor: pointer;
+      transition: opacity 0.2s; letter-spacing: 1px; margin-top: 6px;
+    }
+    .login-btn:hover { opacity: 0.9; }
+    .login-error {
+      background: #ffebee; color: #c62828;
+      border: 1px solid #ef9a9a; padding: 10px;
+      border-radius: 6px; margin-top: 12px;
+      font-size: 13px; display: none;
+    }
+    .login-footer { margin-top: 16px; font-size: 11px; color: #999; border-top: 1px solid #eee; padding-top: 12px; }
+    .rol-badge {
+      display: inline-block; padding: 3px 10px; border-radius: 12px;
+      font-size: 11px; font-weight: bold; margin-left: 8px;
+    }
+    .rol-admin    { background: #ffd966; color: #7b5e00; }
+    .rol-comisario { background: #c8e6c9; color: #1b5e20; }
+    .rol-logistico { background: #bbdefb; color: #0d47a1; }
+
+    /* ===== APP ===== */
+    .container { max-width: 100%; margin: 0 auto; background: var(--color-white); padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 3px solid var(--pnp-verde); }
+    .header-left { display: flex; align-items: center; gap: 15px; }
+    .logo-pnp-wrap { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; border: 3px solid var(--pnp-verde); box-shadow: 0 2px 10px rgba(0,0,0,0.25); background: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .logo-pnp-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .logo-pnp-fallback { width: 68px; height: 68px; border-radius: 50%; border: 3px solid var(--pnp-verde); background: linear-gradient(135deg, #006633, #C8102E); display: flex; align-items: center; justify-content: center; font-size: 30px; color: white; flex-shrink: 0; }
+    h1 { color: var(--color-primary); font-size: 17px; text-transform: uppercase; margin: 0; line-height: 1.4; }
+    h1 small { display: block; font-size: 11px; color: var(--pnp-verde); font-weight: normal; margin-top: 2px; }
+    .header-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .usuario-tag { font-size: 12px; font-weight: bold; padding: 5px 10px; border-radius: 20px; border: 1px solid; }
+    .theme-toggle { background: var(--color-border); border: none; padding: 8px 12px; border-radius: 20px; cursor: pointer; font-size: 18px; transition: all 0.3s; }
+    .theme-toggle:hover { transform: scale(1.1); }
+    .btn-logout { background: #c62828; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; }
+    .btn-logout:hover { background: #b71c1c; }
+
+    .search-box { background: #e8f5e9; padding: 12px; border-radius: 6px; margin-bottom: 15px; border: 1px solid var(--pnp-verde); }
+    .search-box input { width: 100%; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 4px; font-size: 14px; }
+    .controls { background: #e3f2fd; padding: 15px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #90caf9; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; color: var(--color-primary); font-size: 14px; }
+    input[type="month"], input[type="number"] { padding: 8px; border: 1px solid var(--color-border); border-radius: 4px; font-size: 14px; width: 150px; }
+
+    /* Panel nombres + verificación */
+    .nombres-panel { display: flex; gap: 12px; align-items: flex-start; }
+    .nombres-panel textarea { flex: 1; min-height: 160px; padding: 10px; border: 1px solid var(--color-border); border-radius: 4px; font-family: 'Courier New', monospace; font-size: 13px; resize: vertical; }
+    .verificacion-panel { flex: 1; min-height: 160px; border: 1px solid #90caf9; border-radius: 6px; background: #f8f9ff; overflow-y: auto; padding: 10px; font-size: 12px; max-height: 320px; }
+    [data-theme="dark"] .verificacion-panel { background: #1a2a3a; border-color: #1976d2; }
+    .vp-title { font-weight: bold; font-size: 13px; color: var(--color-primary); margin-bottom: 8px; border-bottom: 2px solid #90caf9; padding-bottom: 4px; }
+    .vp-stats { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .vp-badge { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+    .vp-badge.ok  { background: #c8e6c9; color: #1b5e20; }
+    .vp-badge.err { background: #ffcdd2; color: #b71c1c; }
+    .vp-section-title { font-weight: bold; font-size: 11px; margin: 6px 0 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .vp-section-title.no-enc { color: #c62828; }
+    .vp-section-title.si-enc { color: #2e7d32; }
+    .vp-item-noenc { padding: 5px 8px; margin-bottom: 4px; border-radius: 4px; background: #ffebee; border-left: 3px solid #ef5350; color: #c62828; font-size: 12px; line-height: 1.4; }
+    .vp-item-noenc .vp-nombre-original { font-weight: bold; }
+    .vp-item-noenc .vp-sugerencia { font-size: 10px; color: #888; margin-top: 2px; }
+    .vp-item-enc { padding: 3px 7px; margin-bottom: 3px; border-radius: 4px; background: #e8f5e9; border-left: 3px solid #66bb6a; color: #2e7d32; font-size: 11px; }
+    .vp-empty { color: #aaa; font-size: 12px; font-style: italic; padding: 10px 0; }
+
+    button { padding: 10px 20px; margin: 5px 5px 5px 0; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 14px; transition: all 0.2s; }
+    .btn-primary  { background: #2196f3; color: white; }
+    .btn-primary:hover  { background: #1976d2; }
+    .btn-success  { background: #4caf50; color: white; }
+    .btn-success:hover  { background: #388e3c; }
+    .btn-danger   { background: #f44336; color: white; }
+    .btn-danger:hover   { background: #d32f2f; }
+    .btn-warning  { background: #ff9800; color: white; }
+    .btn-warning:hover  { background: #f57c00; }
+
+    .progress-indicator { background: #fff3e0; padding: 12px; border-radius: 6px; margin-bottom: 15px; border: 1px solid #ffb74d; display: none; }
+    .progress-bar { background: #e0e0e0; height: 25px; border-radius: 12px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { background: linear-gradient(90deg, var(--pnp-verde) 0%, #4caf50 100%); height: 100%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px; min-width: 30px; }
+
+    #alertas { margin-top: 10px; padding: 10px; border-radius: 4px; font-size: 13px; display: none; }
+    #alertas.success { background: #c8e6c9; color: var(--color-success); border: 1px solid var(--color-success); display: block; }
+    #alertas.warning { background: #fff3cd; color: #856404; border: 1px solid #ffc107; display: block; }
+
+    .tabla-wrapper { overflow-x: auto; margin-top: 20px; border: 2px solid var(--color-primary); border-radius: 4px; max-height: 600px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; background: var(--color-white); min-width: 1400px; }
+    th { background: var(--pnp-verde); color: white; padding: 6px 4px; text-align: center; font-weight: bold; border: 1px solid #004d26; position: sticky; top: 0; z-index: 10; font-size: 10px; }
+    td { border: 1px solid var(--color-border); padding: 4px; text-align: center; font-size: 10px; transition: background 0.2s; }
+    td.numero { width: 30px; font-weight: bold; background: #f0f0f0; }
+    td.grado  { width: 80px; font-weight: bold; text-align: left; padding-left: 6px; }
+    td.nombre { min-width: 250px; text-align: left; padding-left: 8px; font-weight: 500; }
+    td.dia    { width: 25px; font-weight: bold; cursor: pointer; }
+    td.dia:hover { background: #ffebee; }
+    td.presente { background: #c8e6c9 !important; color: var(--color-success); font-weight: bold; }
+    td.editable { cursor: pointer; position: relative; }
+    td.editable:hover { background: #fff3e0; }
+    td.editable input { width: 100%; border: 2px solid #2196f3; padding: 2px; text-align: center; font-size: 10px; }
+    td.total-col { background: #fff3e0; font-weight: bold; width: 50px; }
+    tr:nth-child(even) { background: #fafafa; }
+    tr:hover { background: var(--color-hover); }
+    tr.hidden { display: none; }
+
+    .titulo-mes { text-align: center; font-weight: bold; background: linear-gradient(135deg, var(--pnp-verde) 0%, var(--pnp-rojo) 100%); color: white; padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+    .modal-content { background: var(--color-white); padding: 25px; border-radius: 8px; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+    .modal-buttons { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+
+    /* Bloqueo por rol */
+    .bloqueado { pointer-events: none; opacity: 0.5; }
+
+    @media (max-width: 768px) {
+      .container { padding: 10px; }
+      h1 { font-size: 13px; }
+      button { width: 100%; margin-bottom: 8px; }
+      .header { flex-direction: column; gap: 10px; }
+      .header-controls { width: 100%; justify-content: space-between; }
+      .nombres-panel { flex-direction: column; }
+      .verificacion-panel { min-height: 120px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== PANTALLA DE LOGIN ===== -->
+<div id="loginOverlay">
+  <div class="login-box">
+    <img
+      src="escudo_pnp.jpg.png"
+      alt="Escudo PNP"
+      class="login-logo"
+      onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/b/b0/Escudo_de_la_Polic%C3%ADa_Nacional_del_Per%C3%BA.png'; this.onerror=null;"
+    />
+    <h2>Policía Nacional del Perú</h2>
+    <h3>Comisaría PNP Yerbateros</h3>
+    <hr class="login-divider">
+
+    <div class="login-field">
+      <label>👤 Perfil de acceso</label>
+      <select id="loginRol">
+        <option value="">-- Seleccionar perfil --</option>
+        <option value="admin">🔑 Administrador</option>
+        <option value="comisario">⭐ Comisario</option>
+        <option value="logistico">📦 Logístico</option>
+      </select>
+    </div>
+
+    <div class="login-field">
+      <label>🔒 Contraseña</label>
+      <input type="password" id="loginPassword" placeholder="Ingrese su contraseña"
+        onkeypress="if(event.key==='Enter') iniciarSesion()">
+      <span class="toggle-pw" onclick="toggleLoginPw()">👁️</span>
+    </div>
+
+    <button class="login-btn" onclick="iniciarSesion()">🚀 INGRESAR AL SISTEMA</button>
+    <div class="login-error" id="loginError">⚠️ Contraseña incorrecta. Intente nuevamente.</div>
+
+    <div class="login-footer">
+      Sistema de Control ROUD Mensual · PNP Yerbateros<br>
+      <small>Acceso restringido al personal autorizado</small>
+    </div>
+  </div>
+</div>
+
+<!-- ===== APP PRINCIPAL ===== -->
+<div class="container" id="appMain" style="display:none;">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="logo-pnp-wrap" id="logoPNPWrap">
+        <img src="escudo_pnp.jpg.png" alt="Escudo PNP"
+          onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/b/b0/Escudo_de_la_Polic%C3%ADa_Nacional_del_Per%C3%BA.png'; this.onerror=null;">
+      </div>
+      <h1>📋 CONTROL DE ROUD MENSUAL
+        <small>Comisaría PNP Yerbateros</small>
+      </h1>
+    </div>
+    <div class="header-controls">
+      <span class="usuario-tag" id="usuarioTag"></span>
+      <button class="theme-toggle" onclick="toggleTheme()" title="Cambiar tema">🌓</button>
+      <button class="btn-warning" onclick="verHistorial()">📅</button>
+      <button class="btn-logout" onclick="cerrarSesion()">🔓 Salir</button>
+    </div>
+  </div>
+
+  <div class="search-box">
+    <label>🔍 Buscar Personal:</label>
+    <input type="text" id="buscarPersonal" placeholder="Buscar por nombre, grado o número..." onkeyup="filtrarTabla()">
+  </div>
+
+  <div class="progress-indicator" id="progressIndicator">
+    <strong>Progreso del mes:</strong>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill">0%</div>
+    </div>
+    <p id="progressText" style="margin-top:8px;font-size:13px;"></p>
+  </div>
+
+  <div class="controls" id="panelControles">
+    <div class="form-group">
+      <label>📅 Seleccionar Mes y Año:</label>
+      <input type="month" id="mesAnio" />
+      <button class="btn-primary" onclick="iniciarMes()">🔄 Iniciar / Cargar Mes</button>
+    </div>
+
+    <div class="form-group">
+      <label>📝 Pegar lista de nombres del parte diario (uno por línea):</label>
+      <div class="nombres-panel">
+        <textarea id="listaHoy"
+          placeholder="MINCHEZ ALDERETE Cynthia E.&#10;CRUZ ROJAS, Eder Santos&#10;APAZA CHOQUE, Jose Miguel"
+          oninput="verificarEnTiempoReal()"></textarea>
+
+        <div class="verificacion-panel" id="verificacionPanel">
+          <div class="vp-title">📋 Verificación en tiempo real</div>
+          <div class="vp-empty">Pega los nombres para verificar...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>📆 Día del mes:</label>
+      <input type="number" id="diaActual" min="1" max="31" value="1" />
+      <button class="btn-success" onclick="marcarAsistencia()">✅ Marcar Asistencia</button>
+      <button class="btn-danger"  onclick="borrarDia()">🗑️ Borrar Día</button>
+    </div>
+
+    <div id="alertas"></div>
+  </div>
+
+  <div id="tituloMes" class="titulo-mes" style="display:none;"></div>
+
+  <div class="tabla-wrapper">
+    <table id="tablaRoud">
+      <thead>
+        <tr>
+          <th rowspan="2">Nº</th>
+          <th rowspan="2">GRADO</th>
+          <th rowspan="2">APELLIDOS Y NOMBRES</th>
+          <th colspan="28" id="headerMes">-</th>
+          <th rowspan="2">TOTAL<br>ROUD</th>
+          <th rowspan="2">FRANCO</th>
+          <th rowspan="2">VACACIONES</th>
+          <th rowspan="2">AISLAMIENTO</th>
+          <th rowspan="2">OTROS</th>
+          <th rowspan="2">TOTAL</th>
+        </tr>
+        <tr id="diasHeader"></tr>
+      </thead>
+      <tbody id="cuerpoTabla">
+        <tr><td colspan="37" style="text-align:center;padding:20px;color:#999;">Selecciona un mes para comenzar</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin-top:20px;text-align:center;" id="botonesExport">
+    <button class="btn-success" onclick="exportarExcelCompleto()">📥 DESCARGAR EXCEL (2 HOJAS)</button>
+    <button class="btn-danger"  onclick="resetearMes()">🗑️ Limpiar Mes</button>
+  </div>
+
+</div>
+
+<!-- Modal confirmación -->
+<div id="confirmModal" class="modal">
+  <div class="modal-content">
+    <h3 id="modalTitle">Confirmar acción</h3>
+    <p id="modalMessage"></p>
+    <div class="modal-buttons">
+      <button class="btn-primary" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn-success" id="modalConfirm">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.22.0/firebase-app-compat.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.22.0/firebase-database-compat.min.js"></script>
+
+<script>
+/* ============================================================
+   USUARIOS Y ROLES
+   ============================================================ */
+const USUARIOS = {
+  admin:     { pass: "roud2024*", rol: "admin",     label: "🔑 Administrador",  clase: "rol-admin" },
+  comisario: { pass: "comisario123", rol: "comisario", label: "⭐ Comisario",    clase: "rol-comisario" },
+  logistico: { pass: "logistica456", rol: "logistico", label: "📦 Logístico",   clase: "rol-logistico" }
+};
+
+// Permisos por rol:
+// admin     → todo
+// comisario → solo ver (solo lectura)
+// logistico → marcar asistencia + descargar Excel, NO puede limpiar mes
+
+let rolActual = "";
+
+function toggleLoginPw() {
+  const inp = document.getElementById("loginPassword");
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+function iniciarSesion() {
+  const rolSel = document.getElementById("loginRol").value;
+  const pass   = document.getElementById("loginPassword").value;
+  const error  = document.getElementById("loginError");
+
+  if (!rolSel) { error.textContent = "⚠️ Selecciona un perfil de acceso."; error.style.display = "block"; return; }
+
+  const usuario = USUARIOS[rolSel];
+  if (!usuario || pass !== usuario.pass) {
+    error.textContent = "⚠️ Contraseña incorrecta. Intente nuevamente.";
+    error.style.display = "block";
+    document.getElementById("loginPassword").value = "";
+    return;
+  }
+
+  error.style.display = "none";
+  rolActual = rolSel;
+  document.getElementById("loginOverlay").style.display = "none";
+  document.getElementById("appMain").style.display = "block";
+
+  // Badge de usuario
+  const tag = document.getElementById("usuarioTag");
+  tag.textContent = usuario.label;
+  tag.className = "usuario-tag " + usuario.clase;
+
+  aplicarPermisos(rolSel);
+
+  const hoy = new Date();
+  document.getElementById("mesAnio").value = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
+  document.getElementById("diaActual").value = hoy.getDate();
+  const tema = localStorage.getItem('theme');
+  if (tema) document.body.setAttribute('data-theme', tema);
+}
+
+function aplicarPermisos(rol) {
+  if (rol === "comisario") {
+    // Solo lectura: ocultar panel de marcado
+    document.getElementById("panelControles").style.display = "none";
+    document.getElementById("botonesExport").innerHTML =
+      `<p style="color:#1a3c6e;font-weight:bold;">👁️ Modo solo lectura — Selecciona el mes para visualizar.</p>
+       <button class="btn-primary" onclick="iniciarMes()">🔄 Cargar Mes</button>`;
+    // Mostrar selector de mes fuera del panel
+    document.querySelector('.controls') && null;
+  } else if (rol === "logistico") {
+    // Puede marcar asistencia y descargar, NO limpiar mes
+    document.getElementById("botonesExport").innerHTML =
+      `<button class="btn-success" onclick="exportarExcelCompleto()">📥 DESCARGAR EXCEL (2 HOJAS)</button>`;
+  }
+  // admin: todo disponible por defecto
+}
+
+function cerrarSesion() {
+  rolActual = "";
+  document.getElementById("loginOverlay").style.display = "flex";
+  document.getElementById("appMain").style.display = "none";
+  document.getElementById("loginPassword").value = "";
+  document.getElementById("loginRol").value = "";
+  // Restaurar panel para próximo login
+  document.getElementById("panelControles").style.display = "block";
+  document.getElementById("botonesExport").innerHTML = `
+    <button class="btn-success" onclick="exportarExcelCompleto()">📥 DESCARGAR EXCEL (2 HOJAS)</button>
+    <button class="btn-danger"  onclick="resetearMes()">🗑️ Limpiar Mes</button>`;
+}
+
+/* ============================================================
+   PERSONAL
+   ============================================================ */
+const PERSONAL = [
+  { num: 1,  grado: "MAYOR.PNP",  nombre: "CONCHA HUAMANI, Miguel Adali" },
+  { num: 2,  grado: "CAP.PNP",    nombre: "AVENDAÑO DIAZ, Javier Angel" },
+  { num: 3,  grado: "TNTE.PNP",   nombre: "FIGUEROA RIMACHI, Brandon Jose" },
+  { num: 4,  grado: "TNTE.PNP",   nombre: "ESPEJO ZUÑIGA, Leslye Katherine" },
+  { num: 5,  grado: "ALFZ.PNP",   nombre: "VILLANUEVA MALLQUI, Ian" },
+  { num: 6,  grado: "ALFZ.PNP",   nombre: "FERNANDEZ VISOSA, Alejandro Francisco" },
+  { num: 7,  grado: "ALFZ.PNP",   nombre: "PILLOCA QUEVEDO, Francesco Alexandro" },
+  { num: 8,  grado: "ALFZ.PNP",   nombre: "SANCHEZ ADVINCULA, Brian Junior" },
+  { num: 9,  grado: "SS.PNP",     nombre: "ESPINOZA FLORES, Jose Antonio" },
+  { num: 10, grado: "SS.PNP",     nombre: "GARCIA PATILLA, Carlos Renan" },
+  { num: 11, grado: "SB.PNP",     nombre: "ORIHUELA MEZA, Jose Eduardo" },
+  { num: 12, grado: "SB.PNP",     nombre: "SALAZAR ESPIRITU, Abilio Rey" },
+  { num: 13, grado: "SB.PNP",     nombre: "YUPANQUI GUTIERREZ, Jaime" },
+  { num: 14, grado: "ST1.PNP",    nombre: "YATACO ANICAMA, Juan Carlos" },
+  { num: 15, grado: "ST1.PNP",    nombre: "ARBOLEDA CHEVEZ, Raul" },
+  { num: 16, grado: "SB.PNP",     nombre: "HUERTA ALZAMORA, Toribio Donato" },
+  { num: 17, grado: "ST1.PNP",    nombre: "CASTILLA SARAVIA, Luis Alberto" },
+  { num: 18, grado: "ST2.PNP",    nombre: "AREVALO BAUTISTA, Juan Carlos" },
+  { num: 19, grado: "ST3.PNP",    nombre: "MORALES RIVAS, David Raul" },
+  { num: 20, grado: "ST3.PNP",    nombre: "HUIZA VALLADOLID, Yonny Daniel" },
+  { num: 21, grado: "ST3.PNP",    nombre: "NAVARO ATAUJE, Yuri Gustavo" },
+  { num: 22, grado: "ST3.PNP",    nombre: "SHAPIAMA TUANAMA, Marcos Manuel" },
+  { num: 23, grado: "ST2.PNP",    nombre: "CABRERA CHALAN, Martin Alberto" },
+  { num: 24, grado: "ST3.PNP",    nombre: "OCHOA ROJAS, Jose Gabriel" },
+  { num: 25, grado: "ST3.PNP",    nombre: "ZEVALLOS SINCHITULLO, Ghino Jesus" },
+  { num: 26, grado: "S1.PNP",     nombre: "BANDA LOCONI, Jeyon Manuel" },
+  { num: 27, grado: "S1.PNP",     nombre: "SIERRA CHACON, Elvis Raul" },
+  { num: 28, grado: "S1.PNP",     nombre: "SANCHEZ PALOMINO, Cleber Manuel" },
+  { num: 29, grado: "ST3.PNP",    nombre: "SEGURA ARZAPALO, Cristian Italo" },
+  { num: 30, grado: "S1.PNP",     nombre: "MINCHEZ ALDERETE, Cynthia E." },
+  { num: 31, grado: "S1.PNP",     nombre: "CRUZ ROJAS, Eder Santos" },
+  { num: 32, grado: "S1.PNP",     nombre: "MAMANI JIMENEZ, Marco Antonio" },
+  { num: 33, grado: "S1.PNP",     nombre: "HUAMANTALLA QUISPE, John Riusso" },
+  { num: 34, grado: "S1.PNP",     nombre: "APAZA CHOQUE, Jose Miguel" },
+  { num: 35, grado: "S2.PNP",     nombre: "BAUTISTA RENDICH, Arnold Daniel" },
+  { num: 36, grado: "S2.PNP",     nombre: "CUTIPA JIMENEZ, Yonior Rafael" },
+  { num: 37, grado: "S1.PNP",     nombre: "DAVILA PERALES, Juanito Andres" },
+  { num: 38, grado: "S1.PNP",     nombre: "LLANOS CHAMBI, Victor Alfredo" },
+  { num: 39, grado: "S2.PNP",     nombre: "VARGAS FLORES, Julio Humberto" },
+  { num: 40, grado: "S2.PNP",     nombre: "VIVANCO LOPEZ, Kennyo Wilcherd" },
+  { num: 41, grado: "S2.PNP",     nombre: "LOPEZ PORTOCARRERO, Onesfero" },
+  { num: 42, grado: "S3.PNP",     nombre: "AYERBE LAURA, Aaron Isrrael" },
+  { num: 43, grado: "S2.PNP",     nombre: "ALVAREZ MENDOZA, Aldo Atoche" },
+  { num: 44, grado: "S2.PNP",     nombre: "AUQUE MIRANDA, Cristian" },
+  { num: 45, grado: "S2.PNP",     nombre: "BERMUDEZ CJUMO, Esther Noemi" },
+  { num: 46, grado: "S2.PNP",     nombre: "BERAUN ROJAS, Marck Anthony" },
+  { num: 47, grado: "S2.PNP",     nombre: "BRAVO CRUZ, Segundo Antony" },
+  { num: 48, grado: "S2.PNP",     nombre: "CALDAS ROJAS, Mizraim Inocente" },
+  { num: 49, grado: "S2.PNP",     nombre: "CAMAYO GRANADOS, Reydy" },
+  { num: 50, grado: "S2.PNP",     nombre: "CALLAÑAUPA LAURA, Michell" },
+  { num: 51, grado: "S3.PNP",     nombre: "CLAVIJO BRICEÑO, Daniel Alberto" },
+  { num: 52, grado: "S2.PNP",     nombre: "DIAZ MONZON, Jayr Hamed" },
+  { num: 53, grado: "S2.PNP",     nombre: "ENRIQUEZ NUÑEZ, Jesus Miguel" },
+  { num: 54, grado: "S2.PNP",     nombre: "FIGUEROA VILA, Luis Enrique" },
+  { num: 55, grado: "S2.PNP",     nombre: "FLORES BARDALES, Irving Paul" },
+  { num: 56, grado: "S3.PNP",     nombre: "MARTEL MORENO, Luis Alfredo" },
+  { num: 57, grado: "S2.PNP",     nombre: "CUEVA HIDALGO, Jhon Stalin" },
+  { num: 58, grado: "S3.PNP",     nombre: "GUZMAN LOPEZ, Nestor Anicio" },
+  { num: 59, grado: "S2.PNP",     nombre: "HUARCAYA MALLMA, Bladimir" },
+  { num: 60, grado: "S3.PNP",     nombre: "LUJAN REVELLO, Eros Franco" },
+  { num: 61, grado: "S2.PNP",     nombre: "MAMANI ROMERO, Dennis Esteban" },
+  { num: 62, grado: "S3.PNP",     nombre: "MARRUFFO HUATAY, Christian Enrique" },
+  { num: 63, grado: "S3.PNP",     nombre: "MORALES TIZNADO, Maycol Naul" },
+  { num: 64, grado: "S2.PNP",     nombre: "MUCHA MAURICIO, Bryan Anthony" },
+  { num: 65, grado: "S2.PNP",     nombre: "ORTIZ SAAVEDRA, Susy" },
+  { num: 66, grado: "S2.PNP",     nombre: "ORIHUELA MEDINA, Kenry" },
+  { num: 67, grado: "S2.PNP",     nombre: "OLIVERA HUAYRE, Fernando Darwin" },
+  { num: 68, grado: "S2.PNP",     nombre: "PARDO ACUÑA, Bernave" },
+  { num: 69, grado: "S2.S.PNP",   nombre: "POLANCO VERGARA, Jose Luis" },
+  { num: 70, grado: "S2.PNP",     nombre: "RAMOS ESPINOZA, Dany Hugo" },
+  { num: 71, grado: "S2.PNP",     nombre: "SANCHEZ ALVAREZ, Aldair Macedonio" },
+  { num: 72, grado: "S3.PNP",     nombre: "SALAZAR CAPAQUIA, Jeampool Angel" },
+  { num: 73, grado: "S3.PNP",     nombre: "PERALTA MALASQUEZ, Jessuly Manuel" },
+  { num: 74, grado: "S2.PNP",     nombre: "TAIPE TICLLACURI, Bill Jesus" },
+  { num: 75, grado: "S3.PNP",     nombre: "TORRES MORENO, Jeferson" },
+  { num: 76, grado: "S2.PNP",     nombre: "TUEROS CONDOR, Jose Luis" },
+  { num: 77, grado: "S2.PNP",     nombre: "VILLACRISIS CHAVEZ, Alexander Eloy" },
+  { num: 78, grado: "S3.PNP",     nombre: "VILLAYZAN SALAZAR, Cristhian Franz" },
+  { num: 79, grado: "S2.PNP",     nombre: "HINOSTROZA GALARZA, Alex Abel" },
+  { num: 80, grado: "S2.PNP",     nombre: "HUAMAN SALCEDO, Ricardo" },
+  { num: 81, grado: "S3.PNP",     nombre: "HUAMANI CURITUMAY, Christian Sergio" }
+];
+
+let asistencia = {};
+let diasDelMes = 0;
+let mesActual = "";
+let nombreMes = "";
+
+/* ============================================================
+   UTILIDADES
+   ============================================================ */
+function normalizarNombre(texto) {
+  return texto.toUpperCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+function buscarPersona(nombreNorm) {
+  return PERSONAL.find(p => {
+    const pNorm = normalizarNombre(p.nombre);
+    if (pNorm.includes(nombreNorm) || nombreNorm.includes(pNorm)) return true;
+    const palabras = nombreNorm.split(" ").filter(w => w.length > 3);
+    return palabras.filter(w => pNorm.includes(w)).length >= 2;
+  });
+}
+
+/* ============================================================
+   VERIFICACIÓN EN TIEMPO REAL
+   ============================================================ */
+function verificarEnTiempoReal() {
+  const texto = document.getElementById("listaHoy").value.trim();
+  const panel = document.getElementById("verificacionPanel");
+
+  if (!texto) {
+    panel.innerHTML = `<div class="vp-title">📋 Verificación en tiempo real</div>
+      <div class="vp-empty">Pega los nombres para verificar...</div>`;
+    return;
+  }
+
+  const lineas = texto.split("\n").map(l => l.trim()).filter(l => l);
+  const encontrados = [], noEncontrados = [];
+
+  lineas.forEach(nombreParte => {
+    const persona = buscarPersona(normalizarNombre(nombreParte));
+    if (persona) encontrados.push({ original: nombreParte, persona });
+    else noEncontrados.push(nombreParte);
+  });
+
+  let html = `<div class="vp-title">📋 Verificación en tiempo real</div>
+    <div class="vp-stats">
+      <span class="vp-badge ok">✅ ${encontrados.length} encontrados</span>
+      <span class="vp-badge err">❌ ${noEncontrados.length} no encontrados</span>
+    </div>`;
+
+  if (noEncontrados.length > 0) {
+    html += `<div class="vp-section-title no-enc">⚠️ NO ENCONTRADOS EN EL PADRÓN:</div>`;
+    noEncontrados.forEach(n => {
+      html += `<div class="vp-item-noenc">
+        <div class="vp-nombre-original">✗ ${n}</div>
+        <div class="vp-sugerencia">Verificar escritura o no está en el padrón</div>
+      </div>`;
+    });
+  }
+
+  if (encontrados.length > 0) {
+    html += `<div class="vp-section-title si-enc" style="margin-top:8px;">✅ ENCONTRADOS:</div>`;
+    encontrados.forEach(e => {
+      html += `<div class="vp-item-enc">✓ N°${e.persona.num} — ${e.persona.nombre}</div>`;
+    });
+  }
+
+  panel.innerHTML = html;
+}
+
+/* ============================================================
+   TEMA
+   ============================================================ */
+function toggleTheme() {
+  const actual = document.body.getAttribute('data-theme');
+  const nuevo = actual === 'dark' ? '' : 'dark';
+  document.body.setAttribute('data-theme', nuevo);
+  localStorage.setItem('theme', nuevo);
+}
+
+/* ============================================================
+   TABLA
+   ============================================================ */
+function filtrarTabla() {
+  const buscar = document.getElementById('buscarPersonal').value.toUpperCase();
+  document.querySelectorAll('#cuerpoTabla tr').forEach(fila => {
+    fila.classList.toggle('hidden', !fila.textContent.toUpperCase().includes(buscar));
+  });
+}
+
+function actualizarProgreso() {
+  let totalMarcados = 0;
+  const totalPosibles = PERSONAL.length * diasDelMes;
+  PERSONAL.forEach(p => Object.values(asistencia[p.num].dias).forEach(v => { if (v===1) totalMarcados++; }));
+  const pct = totalPosibles > 0 ? Math.round((totalMarcados/totalPosibles)*100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressFill').textContent = pct + '%';
+  document.getElementById('progressText').textContent =
+    `${totalMarcados} de ${totalPosibles} asistencias marcadas (${PERSONAL.length} efectivos × ${diasDelMes} días)`;
+  document.getElementById('progressIndicator').style.display = 'block';
+}
+
+function iniciarMes() {
+  const mesInput = document.getElementById("mesAnio").value;
+  if (!mesInput) { alert("⚠️ Por favor selecciona un mes primero."); return; }
+  mesActual = mesInput;
+  const [anio, mes] = mesActual.split("-");
+  diasDelMes = new Date(anio, mes, 0).getDate();
+  nombreMes = new Date(anio, mes-1).toLocaleString("es-PE",{month:"long",year:"numeric"}).toUpperCase();
+
+  const guardado = localStorage.getItem("roud_"+mesActual);
+  if (guardado) {
+    asistencia = JSON.parse(guardado);
+    alert("✅ Mes cargado desde memoria local.");
+  } else {
+    asistencia = {};
+    PERSONAL.forEach(p => { asistencia[p.num]={dias:{},franco:0,vacaciones:0,aislamiento:0,otros:0}; });
+    alert("✅ Nuevo mes iniciado.");
+  }
+  document.getElementById("diaActual").max = diasDelMes;
+  document.getElementById("headerMes").colSpan = diasDelMes;
+  document.getElementById("headerMes").textContent = nombreMes;
+  document.getElementById("tituloMes").textContent = nombreMes;
+  document.getElementById("tituloMes").style.display = "block";
+  renderTabla();
+  actualizarProgreso();
+}
+
+function marcarAsistencia() {
+  if (!mesActual) { alert("⚠️ Primero debes iniciar un mes."); return; }
+  const dia = parseInt(document.getElementById("diaActual").value);
+  if (dia<1||dia>diasDelMes) { alert("⚠️ Día inválido para este mes."); return; }
+  const texto = document.getElementById("listaHoy").value.trim();
+  if (!texto) { alert("⚠️ Pega los nombres del parte diario."); return; }
+  mostrarModal("Confirmar marcado",
+    `¿Estás seguro de marcar asistencias para el día ${dia}?`,
+    () => { realizarMarcado(dia, texto); cerrarModal(); });
+}
+
+function realizarMarcado(dia, texto) {
+  const nombresHoy = texto.split("\n").map(n=>n.trim()).filter(n=>n);
+  let encontrados = 0;
+  const noEncontrados = [];
+  nombresHoy.forEach(nombreParte => {
+    const persona = buscarPersona(normalizarNombre(nombreParte));
+    if (persona) { asistencia[persona.num].dias[dia]=1; encontrados++; }
+    else noEncontrados.push(nombreParte);
+  });
+  localStorage.setItem("roud_"+mesActual, JSON.stringify(asistencia));
+  renderTabla();
+  actualizarProgreso();
+  const alertDiv = document.getElementById("alertas");
+  if (noEncontrados.length > 0) {
+    alertDiv.className = "warning";
+    alertDiv.innerHTML = `<strong>⚠️ ${encontrados} marcados correctamente</strong><br>
+      <strong>No encontrados (${noEncontrados.length}):</strong><br>
+      ${noEncontrados.map(n=>`• ${n}`).join('<br>')}`;
+  } else {
+    alertDiv.className = "success";
+    alertDiv.textContent = `✅ Todos los ${encontrados} nombres fueron marcados en el día ${dia}.`;
+  }
+}
+
+function borrarDia() {
+  if (!mesActual) { alert("⚠️ Primero inicia un mes."); return; }
+  const dia = parseInt(document.getElementById("diaActual").value);
+  if (dia<1||dia>diasDelMes) { alert("⚠️ Día inválido."); return; }
+  mostrarModal("Confirmar borrado",
+    `¿Seguro que deseas borrar todas las asistencias del día ${dia}?`,
+    () => {
+      PERSONAL.forEach(p => delete asistencia[p.num].dias[dia]);
+      localStorage.setItem("roud_"+mesActual, JSON.stringify(asistencia));
+      renderTabla(); actualizarProgreso();
+      alert(`✅ Día ${dia} borrado.`); cerrarModal();
+    });
+}
+
+function editarCelda(num, campo) {
+  if (rolActual === "comisario") return;
+  const celda = event.target;
+  const valorActual = asistencia[num][campo]||'';
+  celda.innerHTML = `<input type="number" value="${valorActual}"
+    onblur="guardarEdicion(${num},'${campo}',this.value)"
+    onkeypress="if(event.key==='Enter') this.blur()" autofocus>`;
+  celda.querySelector('input').select();
+}
+
+function guardarEdicion(num, campo, valor) {
+  asistencia[num][campo] = parseInt(valor)||0;
+  localStorage.setItem("roud_"+mesActual, JSON.stringify(asistencia));
+  renderTabla(); actualizarProgreso();
+}
+
+function toggleDia(num, dia) {
+  if (rolActual === "comisario") return;
+  if (asistencia[num].dias[dia]===1) delete asistencia[num].dias[dia];
+  else asistencia[num].dias[dia]=1;
+  localStorage.setItem("roud_"+mesActual, JSON.stringify(asistencia));
+  renderTabla(); actualizarProgreso();
+}
+
+function renderTabla() {
+  let diasHeaderHTML = "";
+  for (let d=1; d<=diasDelMes; d++) diasHeaderHTML += `<th>${d}</th>`;
+  document.getElementById("diasHeader").innerHTML = diasHeaderHTML;
+
+  let bodyHTML = "";
+  PERSONAL.forEach(p => {
+    const datos = asistencia[p.num];
+    let totalRoud = 0, filaDias = "";
+    for (let d=1; d<=diasDelMes; d++) {
+      const presente = datos.dias[d]===1;
+      if (presente) totalRoud++;
+      filaDias += `<td class="dia ${presente?'presente':''}" onclick="toggleDia(${p.num},${d})">${presente?'1':''}</td>`;
+    }
+    const totalGeneral = totalRoud+(datos.franco||0)+(datos.vacaciones||0)+(datos.aislamiento||0)+(datos.otros||0);
+    bodyHTML += `<tr>
+      <td class="numero">${p.num}</td>
+      <td class="grado">${p.grado}</td>
+      <td class="nombre">${p.nombre}</td>
+      ${filaDias}
+      <td class="total-col">${totalRoud}</td>
+      <td class="editable" onclick="editarCelda(${p.num},'franco')">${datos.franco||''}</td>
+      <td class="editable" onclick="editarCelda(${p.num},'vacaciones')">${datos.vacaciones||''}</td>
+      <td class="editable" onclick="editarCelda(${p.num},'aislamiento')">${datos.aislamiento||''}</td>
+      <td class="editable" onclick="editarCelda(${p.num},'otros')">${datos.otros||''}</td>
+      <td class="total-col">${totalGeneral}</td>
+    </tr>`;
+  });
+  document.getElementById("cuerpoTabla").innerHTML = bodyHTML;
+}
+
+/* ============================================================
+   EXPORT EXCEL
+   ============================================================ */
+async function exportarExcelCompleto() {
+  if (!mesActual) return alert("⚠️ Primero inicia un mes.");
+  alert("📊 Generando archivo Excel con formato original... (puede tardar unos segundos)");
+
+  const workbook = new ExcelJS.Workbook();
+  const ws1 = workbook.addWorksheet('RELACION DE 1X1 DEL '+nombreMes.substring(0,20));
+  ws1.getColumn(1).width=5; ws1.getColumn(2).width=12.14; ws1.getColumn(3).width=46.86;
+  for (let i=4; i<=3+diasDelMes; i++) ws1.getColumn(i).width=5.43;
+  const baseCol=4+diasDelMes;
+  [13,13,13,13,13,13].forEach((w,i) => ws1.getColumn(baseCol+i).width=w);
+
+  ws1.mergeCells(1,1,1,baseCol+5);
+  const tit=ws1.getCell(1,1);
+  tit.value='CUADRO RESUMEN DEL PERSONAL PNP  BENEFICIARIOS DEL ROUD MENSUAL- COMISARIA PNP YERBATEROS.';
+  tit.font={name:'Arial',size:16,bold:true};
+  tit.alignment={horizontal:'center',vertical:'center'};
+  tit.border={top:{style:'thin'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'thin'}};
+
+  ws1.mergeCells(2,1,3,1); ws1.getCell(2,1).value='Nº';
+  ws1.mergeCells(2,2,3,2); ws1.getCell(2,2).value='GRADO';
+  ws1.mergeCells(2,3,3,3); ws1.getCell(2,3).value='APELLIDOS Y NOMBRES';
+  ws1.mergeCells(2,4,2,3+diasDelMes); ws1.getCell(2,4).value=nombreMes.toUpperCase();
+  for (let d=1; d<=diasDelMes; d++) ws1.getCell(3,3+d).value=d;
+  ['TOTAL ROUD','FRANCO','VACACIONES','AISLAMIENTO','OTROS','TOTAL'].forEach((lbl,i)=>{
+    ws1.mergeCells(2,baseCol+i,3,baseCol+i); ws1.getCell(2,baseCol+i).value=lbl;
+  });
+  [2,3].forEach(row=>{
+    for (let col=1; col<=baseCol+5; col++){
+      const cell=ws1.getCell(row,col);
+      cell.font={name:'Calibri',size:row===2?14:11,bold:true};
+      cell.alignment={horizontal:'center',vertical:'center',wrapText:true};
+      cell.border={top:{style:'thin'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'thin'}};
+    }
+  });
+  ws1.getRow(2).height=40; ws1.getRow(3).height=20;
+
+  let spd={}, sTR=0,sTF=0,sTV=0,sTA=0,sTO=0,sTG=0;
+  for (let d=1; d<=diasDelMes; d++) spd[d]=0;
+
+  PERSONAL.forEach((p,idx)=>{
+    const reg=asistencia[p.num]; let tr=0; const rn=4+idx;
+    ws1.getCell(rn,1).value=p.num; ws1.getCell(rn,2).value=p.grado; ws1.getCell(rn,3).value=p.nombre;
+    for (let d=1; d<=diasDelMes; d++){
+      const val=reg.dias[d]===1?1:null;
+      if(val===1){tr++;spd[d]++;}
+      const cell=ws1.getCell(rn,3+d);
+      cell.value=val;
+      if(val===1){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC8E6C9'}};cell.font={bold:true,color:{argb:'FF2E7D32'}};}
+      cell.alignment={horizontal:'center',vertical:'center'};
+      cell.border={top:{style:'thin'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'thin'}};
+    }
+    const tg=tr+(reg.franco||0)+(reg.vacaciones||0)+(reg.aislamiento||0)+(reg.otros||0);
+    sTR+=tr;sTF+=(reg.franco||0);sTV+=(reg.vacaciones||0);sTA+=(reg.aislamiento||0);sTO+=(reg.otros||0);sTG+=tg;
+    ws1.getCell(rn,baseCol).value=tr;
+    ws1.getCell(rn,baseCol+1).value=reg.franco||null;
+    ws1.getCell(rn,baseCol+2).value=reg.vacaciones||null;
+    ws1.getCell(rn,baseCol+3).value=reg.aislamiento||null;
+    ws1.getCell(rn,baseCol+4).value=reg.otros||null;
+    ws1.getCell(rn,baseCol+5).value=tg;
+    for(let col=1;col<=3;col++) ws1.getCell(rn,col).border={top:{style:'thin'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'thin'}};
+    for(let col=baseCol;col<=baseCol+5;col++){
+      const cell=ws1.getCell(rn,col);
+      cell.alignment={horizontal:'center',vertical:'center'};
+      cell.border={top:{style:'thin'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'thin'}};
+      if(col===baseCol||col===baseCol+5){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF3E0'}};cell.font={bold:true};}
+    }
+  });
+
+  const ft=4+PERSONAL.length;
+  ws1.mergeCells(ft,1,ft,3);
+  const cl=ws1.getCell(ft,1);
+  cl.value='TOTALES';cl.font={name:'Calibri',size:11,bold:true};cl.alignment={horizontal:'center',vertical:'center'};
+  cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE0E0E0'}};
+  cl.border={top:{style:'medium'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'medium'}};
+  for(let d=1;d<=diasDelMes;d++){
+    const cell=ws1.getCell(ft,3+d);
+    cell.value=spd[d];cell.font={name:'Calibri',size:11,bold:true};cell.alignment={horizontal:'center',vertical:'center'};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE0E0E0'}};
+    cell.border={top:{style:'medium'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'medium'}};
+  }
+  [sTR,sTF,sTV,sTA,sTO,sTG].forEach((v,i)=>{
+    const cell=ws1.getCell(ft,baseCol+i);
+    cell.value=v;cell.font={name:'Calibri',size:11,bold:true};cell.alignment={horizontal:'center',vertical:'center'};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFD966'}};
+    cell.border={top:{style:'medium'},left:{style:'thin'},right:{style:'thin'},bottom:{style:'medium'}};
+  });
+
+  const ws2=workbook.addWorksheet(nombreMes.substring(0,31));
+  let tVac=0,tFr=0,tAi=0,tOt=0;
+  PERSONAL.forEach(p=>{const r=asistencia[p.num];tVac+=(r.vacaciones||0);tFr+=(r.franco||0);tAi+=(r.aislamiento||0);tOt+=(r.otros||0);});
+  const tDesc=tVac+tFr+tAi+tOt;
+  const pb=(PERSONAL.length*diasDelMes)-tDesc;
+  const importe=12, total=pb*importe;
+
+  ws2.mergeCells(1,1,1,15);
+  const tw2=ws2.getCell(1,1);
+  tw2.value=`CUADRO DE DISTRIBUCIÓN DE LA RACION ORGANICA UNICA DIARIA (ROUD) DE LA COMISARIA PNP YERBATEROS - DIVPOL CENTRO 2, CORRESPONDIENTE AL MES DE ${nombreMes}`;
+  tw2.font={name:'Arial',size:12,bold:true};tw2.alignment={horizontal:'center',vertical:'center',wrapText:true};
+  ws2.getCell(3,1).value='EFECTIVOS SEGÚN LISTA DE REVISTA MENSUAL (LRM)';
+  ws2.getCell(3,2).value='DIAS';
+  ws2.mergeCells(3,3,3,9);ws2.getCell(3,3).value='DESCUENTO DEL PERSONAL POR DIVERSOS MOTIVOS';
+  ws2.getCell(3,11).value='PERSONAL BENEFICIARIO (PB)';
+  ws2.getCell(3,12).value='IMPORTE DIARIO ROUD';
+  ws2.getCell(3,13).value='TOTAL MENSUAL ROUD S/.';
+  ws2.getCell(3,14).value='% A PAGAR';
+  ws2.getCell(4,3).value='VAC.';ws2.getCell(4,4).value='FRANCOS O FERIADOS';
+  ws2.getCell(4,5).value='COMISIONES';ws2.getCell(4,6).value='DETENCION PREVENTIVA';
+  ws2.getCell(4,7).value='AISLAMIENTO';ws2.getCell(4,8).value='TELETRABAJO';
+  ws2.getCell(4,9).value='OTROS SEGÚN NUMERAL 6.11';
+  ws2.getCell(4,10).value='TOTAL DE DESCUENTOS (D)';
+  ws2.getCell(4,14).value=2;ws2.getCell(4,15).value=100;ws2.getCell(5,15).value='MONTO PAGAR';
+  ws2.getCell(5,1).value=PERSONAL.length;ws2.getCell(5,2).value=diasDelMes;
+  ws2.getCell(5,3).value=tVac;ws2.getCell(5,4).value=tFr;
+  ws2.getCell(5,5).value=0;ws2.getCell(5,6).value=0;
+  ws2.getCell(5,7).value=tAi;ws2.getCell(5,8).value=0;
+  ws2.getCell(5,9).value=tOt;ws2.getCell(5,10).value=tDesc;
+  ws2.getCell(5,11).value=pb;ws2.getCell(5,12).value=importe;ws2.getCell(5,13).value=total;
+  ws2.getCell(5,14).value=total*2/100;ws2.getCell(5,15).value=total*0.02;
+
+  const buffer=await workbook.xlsx.writeBuffer();
+  const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=window.URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`RENDICION-DE-ROUD-DE-${nombreMes.replace(' DE ','-')}.xlsx`; a.click();
+  window.URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   RESETEAR Y HISTORIAL
+   ============================================================ */
+function resetearMes() {
+  if (!mesActual) return;
+  mostrarModal("Confirmar limpieza","¿Seguro que deseas limpiar todos los datos de este mes?",
+    ()=>{
+      localStorage.removeItem("roud_"+mesActual);
+      PERSONAL.forEach(p=>{asistencia[p.num]={dias:{},franco:0,vacaciones:0,aislamiento:0,otros:0};});
+      renderTabla();actualizarProgreso();alert("✅ Mes limpiado.");cerrarModal();
+    });
+}
+
+function verHistorial() {
+  const meses=[];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('roud_'))meses.push(k.replace('roud_',''));}
+  if(!meses.length){alert("📅 No hay meses guardados en el historial.");return;}
+  const lista=meses.map(m=>`• ${new Date(m+'-01').toLocaleString('es-PE',{month:'long',year:'numeric'})}`).join('\n');
+  alert(`📅 HISTORIAL DE MESES GUARDADOS:\n\n${lista}\n\nPara cargar un mes, selecciónalo y presiona "Iniciar / Cargar Mes".`);
+}
+
+function mostrarModal(titulo,mensaje,onConfirm){
+  document.getElementById('modalTitle').textContent=titulo;
+  document.getElementById('modalMessage').textContent=mensaje;
+  document.getElementById('confirmModal').style.display='flex';
+  document.getElementById('modalConfirm').onclick=onConfirm;
+}
+function cerrarModal(){document.getElementById('confirmModal').style.display='none';}
+</script>
+</body>
+</html>
